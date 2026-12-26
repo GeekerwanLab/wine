@@ -647,7 +647,7 @@
 @ stdcall GetCurrentProcessorNumber() NTDLL.NtGetCurrentProcessorNumber
 @ stdcall GetCurrentProcessorNumberEx(ptr) NTDLL.RtlGetCurrentProcessorNumberEx
 @ stdcall -norelay GetCurrentThread() KERNEL32_GetCurrentThread
-@ stdcall -norelay GetCurrentThreadId() KERNEL32_GetCurrentThreadId
+@ stdcall -norelay GetCurrentThreadId()
 @ stdcall -import GetCurrentThreadStackLimits(ptr ptr)
 @ stdcall -arch=win64 GetCurrentUmsThread()
 @ stdcall -import GetDateFormatA(long long ptr str ptr long)

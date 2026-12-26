@@ -1605,6 +1605,45 @@ static HRESULT WINAPI MMDevPropStore_GetAt(IPropertyStore *iface, DWORD prop, PR
     return S_OK;
 }
 
+/* Modified by iDeck for the iOS 5.1 endpoint. LGPL-2.1-or-later.
+ * The same endpoint survives route changes. Read the current layout from
+ * the driver instead of persisting a headset's mask in the prefix. */
+static BOOL ideck_route_property(MMDevice *dev, REFPROPERTYKEY key, PROPVARIANT *pv)
+{
+    struct get_mix_format_params params = {0};
+    WAVEFORMATEXTENSIBLE mix = {0};
+    char *name;
+    BOOL speakers = IsEqualPropertyKey(*key, PKEY_AudioEndpoint_PhysicalSpeakers);
+    if (dev->flow != eRender || dev->state != DEVICE_STATE_ACTIVE || !drvs.module_unixlib)
+        return FALSE;
+    if (!speakers && !IsEqualPropertyKey(*key, PKEY_AudioEngine_DeviceFormat) &&
+        !IsEqualPropertyKey(*key, PKEY_AudioEngine_OEMFormat)) return FALSE;
+    if (!get_device_name_from_guid(&dev->devguid, &name, &params.flow)) return FALSE;
+    params.device = name;
+    params.fmt = &mix;
+    params.result = E_FAIL;
+    wine_unix_call(get_mix_format, &params);
+    free(name);
+    if (FAILED(params.result) || mix.Format.wFormatTag != WAVE_FORMAT_EXTENSIBLE ||
+        mix.Format.cbSize != sizeof(mix) - sizeof(mix.Format) || !mix.dwChannelMask)
+        return FALSE;
+
+    PropVariantInit(pv);
+    if (speakers)
+    {
+        pv->vt = VT_UI4;
+        pv->ulVal = mix.dwChannelMask;
+    }
+    else
+    {
+        if (!(pv->blob.pBlobData = CoTaskMemAlloc(sizeof(mix)))) return FALSE;
+        memcpy(pv->blob.pBlobData, &mix, sizeof(mix));
+        pv->blob.cbSize = sizeof(mix);
+        pv->vt = VT_BLOB;
+    }
+    return TRUE;
+}
+
 static HRESULT WINAPI MMDevPropStore_GetValue(IPropertyStore *iface, REFPROPERTYKEY key, PROPVARIANT *pv)
 {
     MMDevPropStore *This = impl_from_IPropertyStore(iface);
@@ -1627,6 +1666,8 @@ static HRESULT WINAPI MMDevPropStore_GetValue(IPropertyStore *iface, REFPROPERTY
         StringFromGUID2(&This->parent->devguid, pv->pwszVal, 39);
         return S_OK;
     }
+
+    if (ideck_route_property(This->parent, key, pv)) return S_OK;
 
     hres = MMDevice_GetPropValue(&This->parent->devguid, This->parent->flow, key, pv);
     if (FAILED(hres))

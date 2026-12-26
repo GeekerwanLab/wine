@@ -1,0 +1,24 @@
+/*
+ * x86-64 only. ARM64EC callers retain Wine's original definitions.
+ * Offsets verified against Wine's own TEB and PEB declarations below.
+ */
+#if 0
+#pragma makedep arm64ec_x64
+#endif
+#ifdef __arm64ec_x64__
+#include <stdarg.h>
+#include "windef.h"
+#include "winbase.h"
+#include "winternl.h"
+#include "wine/asm.h"
+#include <stddef.h>
+_Static_assert(offsetof(TEB,ClientId.UniqueThread)==0x48, "TEB ID");
+_Static_assert(offsetof(TEB,LastErrorValue)==0x68, "TEB last error");
+_Static_assert(offsetof(TEB,TlsSlots)==0x1480, "TLS inline");
+_Static_assert(offsetof(TEB,TlsExpansionSlots)==0x1780, "TLS extended");
+_Static_assert(TLS_MINIMUM_AVAILABLE==64, "inline count");
+_Static_assert(sizeof(((PEB*)0)->TlsExpansionBitmapBits)*8==1024, "extended count");
+_Static_assert(sizeof(void*)==8, "x64 only");
+_Static_assert(ERROR_SUCCESS==0 && ERROR_INVALID_PARAMETER==87, "errors");
+__ASM_GLOBAL_FUNC( "EXP+#GetCurrentThreadId", "movl %gs:0x48, %eax\n\tret" )
+#endif

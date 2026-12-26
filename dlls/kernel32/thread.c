@@ -18,6 +18,8 @@
  * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
  */
 
+/* Pair the EC definition with the x64 export under the same name. */
+#define GetCurrentThreadId WineLocalThreadIdHeader
 #include <assert.h>
 #include <stdarg.h>
 #include <sys/types.h>
@@ -153,7 +155,8 @@ DWORD WINAPI KERNEL32_GetCurrentProcessId(void)
  * RETURNS
  *  current thread identifier
  */
-DWORD WINAPI KERNEL32_GetCurrentThreadId(void)
+#undef GetCurrentThreadId
+DWORD WINAPI GetCurrentThreadId(void)
 {
     return HandleToULong(NtCurrentTeb()->ClientId.UniqueThread);
 }

@@ -388,6 +388,16 @@ HRESULT validate_fmt(const WAVEFORMATEXTENSIBLE *fmt, BOOL compatible)
     return ret;
 }
 
+/* Modified by iDeck for the iOS 5.1 endpoint. LGPL-2.1-or-later.
+ * Keep a stereo client that worked before the route advertised six channels.
+ * validate_fmt still validates the full format. The rate rules are unchanged. */
+static BOOL ideck_channels_match(EDataFlow flow, const WAVEFORMATEX *fmt, const WAVEFORMATEX *mix)
+{
+    if (fmt->nChannels == mix->nChannels) return TRUE;
+    return flow == eRender && mix->nChannels == 6 && fmt->nChannels == 2 &&
+           (fmt->wBitsPerSample == 16 || fmt->wBitsPerSample == 32);
+}
+
 static HRESULT stream_init(struct audio_client *client, const BOOLEAN force_def_period,
                            const AUDCLNT_SHAREMODE mode, const DWORD flags,
                            REFERENCE_TIME duration, REFERENCE_TIME period,
@@ -441,9 +451,10 @@ static HRESULT stream_init(struct audio_client *client, const BOOLEAN force_def_
         if (flags & AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM)
             compatible = TRUE;
         else if (flags & AUDCLNT_STREAMFLAGS_RATEADJUST)
-            compatible = fmt->nChannels == mix_fmt->nChannels;
+            compatible = ideck_channels_match(client->dataflow, fmt, mix_fmt);
         else
-            compatible = fmt->nSamplesPerSec == mix_fmt->nSamplesPerSec && fmt->nChannels == mix_fmt->nChannels;
+            compatible = fmt->nSamplesPerSec == mix_fmt->nSamplesPerSec &&
+                         ideck_channels_match(client->dataflow, fmt, mix_fmt);
 
         CoTaskMemFree(mix_fmt);
     }
@@ -834,7 +845,8 @@ static HRESULT WINAPI client_IsFormatSupported(IAudioClient3 *iface, AUDCLNT_SHA
         if (FAILED(hr = IAudioClient3_GetMixFormat(iface, &mix_fmt)))
             return hr;
 
-        compatible = fmt->nSamplesPerSec == mix_fmt->nSamplesPerSec && fmt->nChannels == mix_fmt->nChannels;
+        compatible = fmt->nSamplesPerSec == mix_fmt->nSamplesPerSec &&
+                     ideck_channels_match(This->dataflow, fmt, mix_fmt);
 
         CoTaskMemFree(mix_fmt);
     }

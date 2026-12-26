@@ -25,6 +25,7 @@ SOURCES = \
 	sync.c \
 	tape.c \
 	thread.c \
+	x64thread.c \
 	toolhelp.c \
 	version.c \
 	version.rc \

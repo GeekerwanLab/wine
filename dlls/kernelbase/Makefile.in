@@ -21,6 +21,7 @@ SOURCES = \
 	string.c \
 	sync.c \
 	thread.c \
+	x64thread.c \
 	version.c \
 	volume.c \
 	winerror.mc
