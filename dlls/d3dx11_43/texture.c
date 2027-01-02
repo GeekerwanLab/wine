@@ -772,14 +772,53 @@ HRESULT WINAPI D3DX11CreateTextureFromResourceW(ID3D11Device *device, HMODULE mo
     return hr;
 }
 
+/* A successful view holds its own reference to the texture. */
+static HRESULT finish_shader_resource_view(ID3D11Device *device, ID3D11Resource *texture, HRESULT hr,
+        ID3D11ShaderResourceView **view, HRESULT *hresult)
+{
+    if (view)
+        *view = NULL;
+    if (SUCCEEDED(hr))
+        hr = texture ? ID3D11Device_CreateShaderResourceView(device, texture, NULL, view) : E_FAIL;
+    if (texture)
+        ID3D11Resource_Release(texture);
+    if (hresult)
+        *hresult = hr;
+    return hr;
+}
+
+HRESULT WINAPI D3DX11CreateShaderResourceViewFromFileW(ID3D11Device *device, const WCHAR *filename,
+        D3DX11_IMAGE_LOAD_INFO *load_info, ID3DX11ThreadPump *pump,
+        ID3D11ShaderResourceView **view, HRESULT *hresult)
+{
+    ID3D11Resource *texture = NULL;
+    HRESULT hr;
+
+    if (!device || !filename || !view)
+        hr = E_INVALIDARG;
+    else if (pump)
+        hr = E_NOTIMPL;
+    else
+        hr = D3DX11CreateTextureFromFileW(device, filename, load_info, NULL, &texture, NULL);
+
+    return finish_shader_resource_view(device, texture, hr, view, hresult);
+}
+
 HRESULT WINAPI D3DX11CreateShaderResourceViewFromMemory(ID3D11Device *device, const void *data,
         SIZE_T data_size, D3DX11_IMAGE_LOAD_INFO *load_info, ID3DX11ThreadPump *pump,
         ID3D11ShaderResourceView **view, HRESULT *hresult)
 {
-    FIXME("device %p, data %p, data_size %Iu, load_info %p, pump %p, view %p, hresult %p stub!\n",
-            device, data, data_size, load_info, pump, view, hresult);
+    ID3D11Resource *texture = NULL;
+    HRESULT hr;
 
-    return E_NOTIMPL;
+    if (!device || !data || !data_size || !view)
+        hr = E_INVALIDARG;
+    else if (pump)
+        hr = E_NOTIMPL;
+    else
+        hr = D3DX11CreateTextureFromMemory(device, data, data_size, load_info, NULL, &texture, NULL);
+
+    return finish_shader_resource_view(device, texture, hr, view, hresult);
 }
 
 HRESULT WINAPI D3DX11CreateTextureFromMemory(ID3D11Device *device, const void *data,

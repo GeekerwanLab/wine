@@ -4373,6 +4373,71 @@ static void test_create_texture(void)
     ok(!ID3D11Device_Release(device), "Unexpected refcount.\n");
 }
 
+static void test_create_shader_resource_view(void)
+{
+    ID3D11ShaderResourceView *view;
+    D3D11_SHADER_RESOURCE_VIEW_DESC desc;
+    ID3D11Device *device;
+    HRESULT hr, hr2;
+#if D3DX11_SDK_VERSION >= 43
+    static const WCHAR filename[] = L"d3dx11_view.dds";
+    WCHAR path[MAX_PATH];
+#endif
+
+    if (!(device = create_device()))
+    {
+        skip("Failed to create device, skipping tests.\n");
+        return;
+    }
+    CoInitialize(NULL);
+
+    view = NULL;
+    hr2 = 0xdeadbeef;
+    hr = D3DX11CreateShaderResourceViewFromMemory(device, dds_24bit_8_8,
+            sizeof(dds_24bit_8_8), NULL, NULL, &view, &hr2);
+    ok(hr == S_OK, "Got unexpected hr %#lx.\n", hr);
+    ok(hr2 == hr, "Got unexpected hr2 %#lx.\n", hr2);
+    ok(!!view, "Expected a shader resource view.\n");
+    if (view)
+    {
+        ID3D11ShaderResourceView_GetDesc(view, &desc);
+        ok(desc.ViewDimension == D3D11_SRV_DIMENSION_TEXTURE2D, "Got dimension %u.\n", desc.ViewDimension);
+        ok(desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM, "Got format %u.\n", desc.Format);
+        ID3D11ShaderResourceView_Release(view);
+    }
+
+#if D3DX11_SDK_VERSION >= 43
+    if (create_file(filename, dds_24bit_8_8, sizeof(dds_24bit_8_8), path))
+    {
+        view = NULL;
+        hr = D3DX11CreateShaderResourceViewFromFileW(device, path, NULL, NULL, &view, NULL);
+        ok(hr == S_OK, "Got unexpected hr %#lx.\n", hr);
+        ok(!!view, "Expected a shader resource view.\n");
+        if (view)
+        {
+            ID3D11ShaderResourceView_GetDesc(view, &desc);
+            ok(desc.ViewDimension == D3D11_SRV_DIMENSION_TEXTURE2D, "Got dimension %u.\n", desc.ViewDimension);
+            ID3D11ShaderResourceView_Release(view);
+        }
+        ok(delete_file(filename), "Failed to delete test image.\n");
+
+        view = NULL;
+        hr2 = 0xdeadbeef;
+        hr = D3DX11CreateShaderResourceViewFromFileW(device, path, NULL, NULL, &view, &hr2);
+        ok(hr == D3D11_ERROR_FILE_NOT_FOUND, "Got unexpected hr %#lx.\n", hr);
+        ok(hr2 == hr, "Got unexpected hr2 %#lx.\n", hr2);
+        ok(!view, "Got unexpected shader resource view %p.\n", view);
+        if (view)
+            ID3D11ShaderResourceView_Release(view);
+    }
+    else
+        skip("Failed to create test image.\n");
+#endif
+
+    CoUninitialize();
+    ok(!ID3D11Device_Release(device), "Unexpected refcount.\n");
+}
+
 static void test_image_filters(void)
 {
     static const struct
@@ -5012,6 +5077,7 @@ START_TEST(d3dx11)
     test_D3DX11CompileFromFile();
     test_get_image_info();
     test_create_texture();
+    test_create_shader_resource_view();
     test_legacy_dds_header_image_info();
     test_dxt10_dds_header_image_info();
     test_image_filters();
